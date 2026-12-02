@@ -1,0 +1,60 @@
+# Roam Power Weekly Review 每周回顾
+
+**一屏看清你这一周的 Roam——完成了什么、还有什么没做、新页面、热门话题和高亮——再一键生成每周回顾页。可配合 Roam AI，无需 API key。**
+
+![Roam Power Weekly Review](docs/media/hero.png)
+
+▶ **[在 YouTube 看演示](https://youtu.be/IozYa3hWZho)** · [50 秒看完 10 个 Roam Power 插件](https://youtu.be/i9vgICCSAX0)
+
+[English](README.md)
+
+## 为什么用它
+
+- **你总在跳过的周回顾，几秒完成。** 新块数、字数、写日记天数、完成与新建任务、7 天柱状图。
+- **数据可信。** 块里写明的完成日期优先（`completed:: [[日期]]`、`✅ [[日期]]`），否则按最后编辑时间并在界面注明；周边界按本地时区午夜计算。
+- **回顾页与原文相连。** 生成 `Weekly Review/2026-W49`，用块引用（不是复制）、统计和反思问题；已有回顾页永远不会被改写。
+- **无需密钥的 AI。** 把一周复制成提示词交给任意 AI，或让 Roam AI / MCP agent 调用 `get_weekly_review`——私密块会脱敏。
+
+## 安装
+
+1. 在 Roam 左侧栏打开 **Roam Depot**。
+2. 搜索 **Roam Power Weekly Review**，点击 **Install**。
+3. 设置位于 **Settings → Roam Power Weekly Review**。
+
+## 使用
+
+1. 运行 **Weekly Review: Open** 查看本周；用 ◀ ▶ 切换周。
+2. 点 **创建回顾页**，然后回答反思问题。
+
+![demo](docs/media/demo.gif)
+
+## 命令
+
+- Weekly Review: Open
+- Weekly Review: Create this week's review page
+- Weekly Review: Copy this week as an AI prompt
+
+## 设置
+
+- 每周开始于周一（ISO 标题）或周日
+- 回顾页标题前缀
+- 反思问题
+- 高亮标签
+- AI 提示词中的脱敏标签
+- 界面语言
+
+## 隐私与数据
+
+只读查询；只有在你创建回顾页时才写入 graph。不联网。
+
+## 已知限制
+
+- Roam 不记录 TODO 何时变成 DONE；没有写明日期时，“本周完成”按最后编辑时间估算。
+
+## 质量
+
+使用 Roam 自带的 React 与 Blueprint（不打包 UI 框架），提供 English 与简体中文界面，适配明暗主题。禁用后它添加的一切都会被移除。经过单元测试与真实 Roam graph 中的端到端测试。
+
+## 许可
+
+MIT © 2026 Michael Zhang (dragonforce2010)

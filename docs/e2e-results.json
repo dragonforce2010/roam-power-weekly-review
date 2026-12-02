@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-02T05:25:28.384Z",
+  "results": [
+    {
+      "name": "installs as developer extension",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single UI after install (0 root(s))",
+      "ok": true,
+      "detail": "{\"roots\":0,\"styles\":1,\"nodes\":0,\"classes\":[],\"api\":\"object\"}"
+    },
+    {
+      "name": "single UI after reload (Roam loads twice)",
+      "ok": true,
+      "detail": "{\"roots\":0,\"styles\":1,\"nodes\":0,\"classes\":[],\"api\":\"object\"}"
+    },
+    {
+      "name": "Datalog reads this week's blocks (stats > 0)",
+      "ok": true,
+      "detail": "{\"blocks\":527,\"words\":7027,\"daysJournaled\":1,\"days\":7,\"newPages\":127,\"done\":8,\"created\":176}"
+    },
+    {
+      "name": "a DONE task edited this week is listed as done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a DONE task with an older completion date is not (AC-6)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the new TODO is listed as still open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Nimbus is a hot topic; TODO/DONE are not (AC-7)",
+      "ok": true,
+      "detail": "[{\"title\":\"engineering\",\"count\":143},{\"title\":\"Plugin Demo\",\"count\":28},{\"title\":\"habit-tracker\",\"count\":21},{\"title\":\"Reference Pins\",\"count\":9},{\"title\":\"Project Nimbus\",\"count\":8},{\"title\":\"Namespace Tree\",\"count\":5},{\"title\":\"TEST Linked Page\",\"count\":5},{\"title\":\"Listening Notes\",\"count\":4},{\"title\":\"Nimbus\",\"count\":4},{\"title\":\"alpha\",\"count\":3}]"
+    },
+    {
+      "name": "the ^^highlight^^ is collected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the dashboard opens in the main window with stats and a 7-day chart",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "creates the review page with a #[[Weekly Review]] header",
+      "ok": true,
+      "detail": "[[\"#[[Weekly Review]] [[November 30th, 2026]] → [[December 6th, 2026]]\",[]],[\"**Stats**: 527 blocks · 7027 words · 1/7 days journaled · 127 new pages · 8 done · 176 new tasks\",[]]]"
+    },
+    {
+      "name": "done items are block references, not copies (AC-3)",
+      "ok": true,
+      "detail": "[\"✅ Done\",[\"((NjUVZIVOg))\",\"((jFNR7ZuN_))\",\"((2bcJMe2lE))\",\"((Qmyi0C-06))\",\"((o440iGXxH))\",\"((o4PxJ8Wcc))\",\"((e2e000007))\",\"((IUS3uXNbn))\"]]"
+    },
+    {
+      "name": "Roam renders the references on the review page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AI tool get_weekly_review is advertised to agents",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "disable leaves no styles, nodes, classes or API",
+      "ok": true,
+      "detail": "{\"roots\":0,\"styles\":0,\"nodes\":0,\"classes\":[],\"api\":\"undefined\"}"
+    },
+    {
+      "name": "re-enable mounts exactly once",
+      "ok": true,
+      "detail": "{\"roots\":0,\"styles\":1,\"nodes\":0,\"classes\":[],\"api\":\"object\"}"
+    }
+  ]
+}
