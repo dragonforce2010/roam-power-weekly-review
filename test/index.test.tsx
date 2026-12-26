@@ -2,12 +2,12 @@ import React from "react";
 import ReactDOM from "react-dom";
 import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import extension from "../src/index";
+import extension, { onloadWith } from "../src/index";
 import { Lifecycle } from "../src/core/lifecycle";
 import { SettingsStore } from "../src/core/settings-store";
 import { Toaster } from "../src/core/toast";
 import { ReviewController } from "../src/controller";
-import { scanData } from "../src/review";
+import { scanData, type ReviewData } from "../src/review";
 import { SCHEMA } from "../src/settings";
 import { STRINGS } from "../src/strings";
 import { ReviewView } from "../src/ui/ReviewView";
@@ -46,7 +46,7 @@ describe("dashboard", () => {
     const life = new Lifecycle();
     const now = new Date(2026, 11, 2, 10);
     const all = () => g.allBlocks().map((b) => ({ uid: b.uid, string: b.string, pageUid: b.pageUid ?? "", pageTitle: b.pageTitle ?? "", createTime: b.createTime, editTime: b.editTime }));
-    const controller = new ReviewController(g, scanData(all, () => g.allPages()), new SettingsStore(roam.api, SCHEMA, "t"), new Toaster("wrv", life), () => STRINGS.en, () => now);
+    const controller = new ReviewController(g, scanData(all, () => g.allPages(), g), new SettingsStore(roam.api, SCHEMA, "t"), new Toaster("wrv", life), () => STRINGS.en, () => now);
     roam.openedComponent = { id: "weekly-review", args: [] };
     const root = document.body.appendChild(document.createElement("div"));
     await act(async () => {
@@ -58,7 +58,7 @@ describe("dashboard", () => {
     g.now = new Date(2026, 11, 1, 9).getTime();
     g.page("December 1st, 2026", ["{{[[DONE]]}} ship it", "Thoughts on [[Nimbus]]"]);
     await act(async () => {
-      controller.compute();
+      await controller.compute();
       await flush();
     });
     expect(root.querySelector(".wrv-stat-value")!.textContent).toBe("2");
@@ -73,5 +73,97 @@ describe("dashboard", () => {
     expect(roam.openedComponent).toBeNull();
     ReactDOM.unmountComponentAtNode(root);
     life.dispose();
+  });
+});
+
+describe("controller (Depot #1582)", () => {
+  const setup = (wrap: (data: ReviewData) => ReviewData = (d) => d) => {
+    const g = new FakeGraph();
+    const roam = fakeRoam();
+    const life = new Lifecycle();
+    g.now = new Date(2026, 11, 1, 9).getTime();
+    g.page("P", ["{{[[DONE]]}} ship it"]);
+    const all = () => g.allBlocks().map((b) => ({ uid: b.uid, string: b.string, pageUid: b.pageUid ?? "", pageTitle: b.pageTitle ?? "", createTime: b.createTime, editTime: b.editTime }));
+    const controller = new ReviewController(g, wrap(scanData(all, () => g.allPages(), g)), new SettingsStore(roam.api, SCHEMA, "t"), new Toaster("wrv", life), () => STRINGS.en, () => new Date(2026, 11, 2, 10));
+    return { g, controller, life };
+  };
+
+  it("two quick clicks on Create review page write the page once", async () => {
+    const { g, controller, life } = setup();
+    await controller.compute();
+    const create = g.createPage.bind(g);
+    let created = 0;
+    // Roam's write becomes visible a moment later.
+    g.createPage = async (title: string) => (created++, await new Promise((r) => setTimeout(r, 5)), create(title));
+    const [a, b] = await Promise.all([controller.createPage(), controller.createPage()]);
+    expect(a).toBe(b);
+    expect(created).toBe(1);
+    expect(g.childTexts(a!).filter((t) => t === "✅ Done")).toHaveLength(1);
+    life.dispose();
+  });
+
+  it("shows the week clicked last even when an earlier query answers later", async () => {
+    let first = true;
+    const { controller, life } = setup((data) => ({
+      ...data,
+      blocksTouchedBetween: async (start, end) => {
+        const wait = first ? 20 : 0;
+        first = false;
+        await new Promise((r) => setTimeout(r, wait));
+        return data.blocksTouchedBetween(start, end);
+      },
+    }));
+    await Promise.all([controller.go(-1), controller.go(0)]);
+    expect(controller.label()).toBe("2026-11-30 – 2026-12-06");
+    expect(controller.loading).toBe(false);
+    life.dispose();
+  });
+
+  it("copies with the redaction that applies now, not when the week was shown", async () => {
+    const { g, controller, life } = setup();
+    await controller.compute();
+    g.set(g.allBlocks()[0].uid, { string: "{{[[DONE]]}} ship it #private" });
+    expect(await controller.copyPrompt()).not.toContain("ship it");
+    life.dispose();
+  });
+
+  it("reports a failed query instead of loading forever", async () => {
+    const { controller, life } = setup((data) => ({ ...data, taskBlocks: () => Promise.reject(new Error("timeout")) }));
+    expect(await controller.refresh()).toBeNull();
+    expect(controller.loading).toBe(false);
+    expect(document.querySelector(".wrv-toast")!.textContent).toContain("timeout");
+    life.dispose();
+  });
+});
+
+describe("get_weekly_review (Depot #1582)", () => {
+  const tool = async () => {
+    const roam = fakeRoam();
+    const ranges: [number, number][] = [];
+    const data: ReviewData = { ...scanData(() => [], () => [], { ancestors: () => [], children: () => [] }), blocksTouchedBetween: async (start, end) => (ranges.push([start, end]), []) };
+    onloadWith(roam.args, data);
+    const call = async (args: Record<string, unknown>) => (await roam.tools.get("get_weekly_review")!.handler(args)) as { range: string };
+    return { roam, ranges, call };
+  };
+
+  it("refuses ranges longer than 31 days without querying", async () => {
+    const { ranges, call } = await tool();
+    await expect(call({ start: "2000-01-01", end: "2026-12-01" })).rejects.toThrow("31 days");
+    await expect(call({ start: "2026-12-01" })).rejects.toThrow("both");
+    await expect(call({ start: "2026-12-08", end: "2026-12-01" })).rejects.toThrow("after start");
+    expect(ranges).toEqual([]);
+    expect((await call({ start: "2026-10-01", end: "2026-11-01" })).range).toBe("2026-10-01 – 2026-10-31");
+  });
+
+  it("reports the range it was asked for, and defaults to the current week whatever the dashboard shows", async () => {
+    const { ranges, call } = await tool();
+    const api = (window as unknown as { roamWeeklyReview: { go: (n: number) => Promise<unknown>; title: () => string } }).roamWeeklyReview;
+    await api.go(-3);
+    const shown = api.title();
+    expect((await call({ start: "2026-11-02", end: "2026-11-09" })).range).toBe("2026-11-02 – 2026-11-08");
+    await call({});
+    const [start, end] = ranges.at(-1)!;
+    expect(start <= Date.now() && Date.now() < end).toBe(true);
+    expect(api.title()).toBe(shown);
   });
 });

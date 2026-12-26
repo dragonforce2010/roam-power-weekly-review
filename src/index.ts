@@ -10,7 +10,7 @@ import { SettingsStore } from "./core/settings-store";
 import { StyleSlots } from "./core/style-slots";
 import { Toaster, toastCss } from "./core/toast";
 import { ReviewController } from "./controller";
-import { aiPrompt, buildReview, type ReviewData } from "./review";
+import { aiPrompt, type Range, type ReviewData } from "./review";
 import { roamData } from "./roam-data";
 import { SCHEMA } from "./settings";
 import { STRINGS } from "./strings";
@@ -20,9 +20,24 @@ import { settingsCss } from "./ui/settings-panel";
 import { SettingsTab } from "./ui/SettingsTab";
 import css from "./ui/styles.css";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 const INSTANCE = "__roamWeeklyReview";
 const API_NAME = "roamWeeklyReview";
+/** Longest range an agent may ask for: a month. Every extra day adds blocks to read and a pull. */
+const TOOL_MAX_DAYS = 31;
+
+const toolDate = (value: unknown): Date | null => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10))) : null);
+
+/** The range in the tool's arguments, or null when none was given. */
+function toolRange(args: Record<string, unknown>): Range | null {
+  if (args.start === undefined && args.end === undefined) return null;
+  const start = toolDate(args.start);
+  const end = toolDate(args.end);
+  if (!start || !end) throw new Error("Pass both start and end as YYYY-MM-DD, or neither for the current week.");
+  if (end <= start) throw new Error("end must be after start (end is exclusive).");
+  if (Math.round((end.getTime() - start.getTime()) / 86400000) > TOOL_MAX_DAYS) throw new Error(`The range can be at most ${TOOL_MAX_DAYS} days. Ask for shorter ranges one by one.`);
+  return { start, end };
+}
 
 export function onloadWith({ extensionAPI }: OnloadArgs, data: ReviewData = roamData()) {
   const lifecycle = startInstance(INSTANCE, "Weekly Review");
@@ -41,14 +56,14 @@ export function onloadWith({ extensionAPI }: OnloadArgs, data: ReviewData = roam
     {
       label: "Weekly Review: Create this week's review page",
       run: async () => {
-        controller.go(0);
+        controller.offset = 0;
         await controller.createPage();
       },
     },
     {
       label: "Weekly Review: Copy this week as an AI prompt",
       run: async () => {
-        controller.go(0);
+        controller.offset = 0;
         await controller.copyPrompt();
       },
     },
@@ -58,16 +73,14 @@ export function onloadWith({ extensionAPI }: OnloadArgs, data: ReviewData = roam
     {
       name: "get_weekly_review",
       description:
-        "Summarises the user's Roam week (or a date range): blocks written, journaled days, tasks done and still open, overdue tasks, new pages, hot topics and highlights. Private-tagged blocks are redacted. Use it to write a weekly review or recap. Dates are YYYY-MM-DD; end is exclusive; defaults to the current week.",
+        `Summarises the user's Roam week (or a date range): blocks written, journaled days, tasks done and still open, overdue tasks, new pages, hot topics and highlights. Private-tagged blocks are redacted: their text, their page title and the topics only they mention are left out. Use it to write a weekly review or recap. Dates are YYYY-MM-DD; end is exclusive; at most ${TOOL_MAX_DAYS} days; defaults to the current week.`,
       scope: "read",
       inputSchema: { type: "object", properties: { start: { type: "string" }, end: { type: "string" } } },
-      handler: (args) => {
-        const parse = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(Number(v.slice(0, 4)), Number(v.slice(5, 7)) - 1, Number(v.slice(8, 10))) : null);
-        const start = parse(args.start);
-        const end = parse(args.end);
-        const review = start && end && end > start ? buildReview(graph, data, { start, end }, controller.options()) : controller.compute();
-        const text = aiPrompt(review, (uid) => controller.redacted(uid));
-        return { range: controller.label(), stats: review.stats, review: text.slice(0, 40_000), truncated: text.length > 40_000 };
+      handler: async (args) => {
+        const range = toolRange(args) ?? controller.currentWeek();
+        const review = await controller.build(range);
+        const text = aiPrompt(review);
+        return { range: controller.label(range), stats: review.stats, review: text.slice(0, 40_000), truncated: text.length > 40_000 };
       },
     },
   ]);

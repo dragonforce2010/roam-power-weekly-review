@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-02T05:25:28.384Z",
+  "date": "2026-12-26T07:37:44.710Z",
   "results": [
     {
       "name": "installs as developer extension",
@@ -19,7 +19,7 @@
     {
       "name": "Datalog reads this week's blocks (stats > 0)",
       "ok": true,
-      "detail": "{\"blocks\":527,\"words\":7027,\"daysJournaled\":1,\"days\":7,\"newPages\":127,\"done\":8,\"created\":176}"
+      "detail": "{\"blocks\":180,\"words\":691,\"daysJournaled\":0,\"days\":7,\"newPages\":18,\"done\":3,\"created\":8}"
     },
     {
       "name": "a DONE task edited this week is listed as done",
@@ -39,7 +39,7 @@
     {
       "name": "Nimbus is a hot topic; TODO/DONE are not (AC-7)",
       "ok": true,
-      "detail": "[{\"title\":\"engineering\",\"count\":143},{\"title\":\"Plugin Demo\",\"count\":28},{\"title\":\"habit-tracker\",\"count\":21},{\"title\":\"Reference Pins\",\"count\":9},{\"title\":\"Project Nimbus\",\"count\":8},{\"title\":\"Namespace Tree\",\"count\":5},{\"title\":\"TEST Linked Page\",\"count\":5},{\"title\":\"Listening Notes\",\"count\":4},{\"title\":\"Nimbus\",\"count\":4},{\"title\":\"alpha\",\"count\":3}]"
+      "detail": "[{\"title\":\"Plugin Demo\",\"count\":24},{\"title\":\"Reference Pins\",\"count\":8},{\"title\":\"Project Nimbus\",\"count\":7},{\"title\":\"inbox\",\"count\":5},{\"title\":\"Namespace Tree\",\"count\":4},{\"title\":\"Nimbus\",\"count\":4},{\"title\":\"AI Context Packer\",\"count\":3},{\"title\":\"Inbox Triage\",\"count\":3},{\"title\":\"Clean Paste\",\"count\":2},{\"title\":\"Outline Tools\",\"count\":2}]"
     },
     {
       "name": "the ^^highlight^^ is collected",
@@ -47,19 +47,54 @@
       "detail": ""
     },
     {
+      "name": "the plain word done is not a completion date (Depot #1582)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "topics only private blocks mention are left out (Depot #1582)",
+      "ok": true,
+      "detail": "[{\"title\":\"Plugin Demo\",\"count\":24},{\"title\":\"Reference Pins\",\"count\":8},{\"title\":\"Project Nimbus\",\"count\":7},{\"title\":\"inbox\",\"count\":5},{\"title\":\"Namespace Tree\",\"count\":4},{\"title\":\"Nimbus\",\"count\":4},{\"title\":\"AI Context Packer\",\"count\":3},{\"title\":\"Inbox Triage\",\"count\":3},{\"title\":\"Clean Paste\",\"count\":2},{\"title\":\"Outline Tools\",\"count\":2}]"
+    },
+    {
+      "name": "the AI tool redacts private blocks, their children, private pages and their titles (Depot #1582)",
+      "ok": true,
+      "detail": "{\"tool\":\"http://127.0.0.1:8790/weekly-review//get_weekly_review\",\"result\":{\"range\":\"2026-12-21 – 2026-12-27\",\"stats\":{\"blocks\":180,\"words\":691,\"daysJournaled\":0,\"days\":7,\"newPages\":18,\"done\":3,\"created\":8},\"review\":\"Write a short, honest weekly review from my notes for 2026-12-21 – 2026-12-27: what I accomplished, open loops, themes, and one suggestion for next week.\\n\\nStats: 180 blocks, 691 words, 0/7 days journaled, 18 new pages, 3 tasks done, 8 new tasks.\\n\\n## Done\\n- Ship the Nimbus beta to 200 testers Nimbus (Weekly Review Demo)\\n- Get the demo done November 2nd, 2026 (Weekly Review Dem"
+    },
+    {
+      "name": "the AI tool refuses a range longer than 31 days (Depot #1582)",
+      "ok": true,
+      "detail": "ERROR Extension AI tool \"http://127.0.0.1:8790/weekly-review//get_weekly_review\" failed: The range can be at most 31 days. Ask for shorter ranges one by one."
+    },
+    {
+      "name": "the AI tool reports the range it was asked for, and defaults to this week (Depot #1582)",
+      "ok": true,
+      "detail": "[\"2026-11-30 – 2026-12-06\",\"2026-12-21 – 2026-12-27\",\"2026-12-21 – 2026-12-27\"]"
+    },
+    {
       "name": "the dashboard opens in the main window with stats and a 7-day chart",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "creates the review page with a #[[Weekly Review]] header",
+      "name": "on a dark theme the items use the dashboard's text colour (unreadable before)",
       "ok": true,
-      "detail": "[[\"#[[Weekly Review]] [[November 30th, 2026]] → [[December 6th, 2026]]\",[]],[\"**Stats**: 527 blocks · 7027 words · 1/7 days journaled · 127 new pages · 8 done · 176 new tasks\",[]]]"
+      "detail": "[\"rgb(32, 43, 51)\",\"rgb(32, 43, 51)\",\"rgb(138, 187, 255)\"]"
+    },
+    {
+      "name": "a double click writes the page once (Depot #1582)",
+      "ok": true,
+      "detail": "{\"existed\":true,\"headers\":1}"
+    },
+    {
+      "name": "an existing review page is opened, not rewritten (AC-4)",
+      "ok": true,
+      "detail": "[[\"#[[Weekly Review]] [[December 21st, 2026]] → [[December 27th, 2026]]\",[]],[\"**Stats**: 183 blocks · 697 words · 0/7 days journaled · 18 new pages · 3 done · 8 new tasks\",[]]]"
     },
     {
       "name": "done items are block references, not copies (AC-3)",
       "ok": true,
-      "detail": "[\"✅ Done\",[\"((NjUVZIVOg))\",\"((jFNR7ZuN_))\",\"((2bcJMe2lE))\",\"((Qmyi0C-06))\",\"((o440iGXxH))\",\"((o4PxJ8Wcc))\",\"((e2e000007))\",\"((IUS3uXNbn))\"]]"
+      "detail": "[\"✅ Done\",[\"{{[[DONE]]}} Ship the Nimbus beta to 200 testers [[Nimbus]]\",\"{{[[DONE]]}} Get the demo done [[November 2nd, 2026]]\",\"((Chre1QDrS))\"]]"
     },
     {
       "name": "Roam renders the references on the review page",

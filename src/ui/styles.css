@@ -22,11 +22,16 @@
 .wrv-item-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wrv-item-page { font-size: 11px; opacity: 0.55; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wrv-hot li { display: flex; justify-content: space-between; padding: 3px 6px; font-size: 13px; }
-.wrv-link { color: #2d72d2; }
+/* Two classes: Roam's `.bp3-dark button` paints buttons in the background colour. */
+.wrv-view .wrv-item, .wrv-view .wrv-chip { color: inherit; }
+.wrv-view .wrv-link { color: #2d72d2; }
+.bp3-dark .wrv-view .wrv-link { color: #8abbff; }
 .wrv-count { font-variant-numeric: tabular-nums; opacity: 0.6; }
 .wrv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .wrv-chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; background: rgba(50, 164, 103, 0.14); }
 .wrv-empty-line, .wrv-note { font-size: 12px; opacity: 0.6; margin: 4px 6px; }
+.wrv-stats, .wrv-chart, .wrv-grid { transition: opacity 150ms ease; }
+.wrv-view--loading .wrv-stats, .wrv-view--loading .wrv-chart, .wrv-view--loading .wrv-grid { opacity: 0.45; }
 .wrv-actions { display: flex; gap: 10px; margin-top: 18px; }
 .wrv-dialog { width: min(1080px, calc(100vw - 32px)); }
 @media (max-width: 760px) { .wrv-stats { grid-template-columns: repeat(3, 1fr); } .wrv-grid { grid-template-columns: 1fr; } }

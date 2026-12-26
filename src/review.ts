@@ -23,9 +23,12 @@ export interface BlockLite {
 
 /** Graph reads the review needs (Datalog in Roam, scans in tests). */
 export interface ReviewData {
-  blocksTouchedBetween(start: number, end: number): BlockLite[];
-  taskBlocks(): BlockLite[];
-  pagesCreatedBetween(start: number, end: number): PageInfo[];
+  blocksTouchedBetween(start: number, end: number): Promise<BlockLite[]>;
+  /** Every TODO block, and the DONE blocks edited at or after `since`. */
+  taskBlocks(since: number): Promise<BlockLite[]>;
+  pagesCreatedBetween(start: number, end: number): Promise<PageInfo[]>;
+  /** Uids of private blocks and pages; every block of a private page is private too. */
+  privateUids(tags: string[]): Promise<Set<string>>;
   completionDate(block: BlockLite): Date | null;
 }
 
@@ -41,6 +44,8 @@ export interface Item {
   uid: string;
   text: string;
   pageTitle: string;
+  /** Carries a redaction tag itself, or through a parent block or its page. */
+  private: boolean;
 }
 
 export interface Review {
@@ -78,15 +83,22 @@ export function countWords(text: string): number {
 
 const SYSTEM_PAGES = new Set(["TODO", "DONE", "Weekly Review"]);
 
-export function buildReview(graph: Graph, data: ReviewData, range: Range, options: ReviewOptions): Review {
+export async function buildReview(graph: Pick<Graph, "children">, data: ReviewData, range: Range, options: ReviewOptions): Promise<Review> {
   const start = range.start.getTime();
   const end = range.end.getTime();
   const within = (t: number) => t >= start && t < end;
-  const reviewPage = (title: string) => title.startsWith(options.titlePrefix) || title === "Weekly Review";
+  const reviewPage = (title: string) => (options.titlePrefix !== "" && title.startsWith(options.titlePrefix)) || title === "Weekly Review";
   const ignoredPage = (title: string) => title.startsWith("roam/") || reviewPage(title);
-  const touched = data.blocksTouchedBetween(start, end).filter((b) => !ignoredPage(b.pageTitle));
+  const [touchedBlocks, taskBlocks, createdPages, privateUids] = await Promise.all([
+    data.blocksTouchedBetween(start, end),
+    data.taskBlocks(start),
+    data.pagesCreatedBetween(start, end),
+    data.privateUids(options.redactTags),
+  ]);
+  const isPrivate = (b: BlockLite) => privateUids.has(b.uid) || privateUids.has(b.pageUid);
+  const touched = touchedBlocks.filter((b) => !ignoredPage(b.pageTitle));
   const created = touched.filter((b) => within(b.createTime) && b.string.trim());
-  const toItem = (b: BlockLite): Item => ({ uid: b.uid, text: visibleText(b.string.split("\n")[0]), pageTitle: b.pageTitle });
+  const toItem = (b: BlockLite): Item => ({ uid: b.uid, text: visibleText(b.string.split("\n")[0]), pageTitle: b.pageTitle, private: isPrivate(b) });
 
   const perDay: Review["perDay"] = [];
   for (let day = range.start; day < range.end; day = addDays(day, 1)) {
@@ -96,7 +108,7 @@ export function buildReview(graph: Graph, data: ReviewData, range: Range, option
   let daysJournaled = 0;
   for (const { date } of perDay) if (graph.children(dnpUid(date)).some((b) => b.string.trim())) daysJournaled++;
 
-  const tasks = data.taskBlocks().filter((b) => !ignoredPage(b.pageTitle));
+  const tasks = taskBlocks.filter((b) => !ignoredPage(b.pageTitle));
   const done = tasks.filter((b) => taskState(b.string) === "done" && within((data.completionDate(b) ?? new Date(b.editTime)).getTime()));
   const open = tasks.filter((b) => taskState(b.string) === "todo" && within(b.createTime));
   const today = startOfDay(options.today).getTime();
@@ -111,14 +123,14 @@ export function buildReview(graph: Graph, data: ReviewData, range: Range, option
     .sort((a, b) => a.due.getTime() - b.due.getTime())
     .slice(0, 20);
 
-  const newPages = data
-    .pagesCreatedBetween(start, end)
+  const newPages = createdPages
     .filter((p) => !parseDnpTitle(p.title) && !ignoredPage(p.title) && !SYSTEM_PAGES.has(p.title) && p.title !== options.highlightTag && !options.redactTags.includes(p.title))
     .sort((a, b) => a.createTime - b.createTime)
     .map((p) => ({ uid: p.uid, title: p.title }));
 
   const counts = new Map<string, number>();
   for (const b of touched) {
+    if (isPrivate(b)) continue;
     const attribute = /^([^:\n`]+?)::/.exec(b.string)?.[1].replace(/^\*\*|\*\*$/g, "");
     for (const title of parseRefs(b.string).pages) {
       if (title === attribute || SYSTEM_PAGES.has(title) || parseDnpTitle(title) || ignoredPage(title) || title === options.highlightTag || options.redactTags.includes(title)) continue;
@@ -178,9 +190,9 @@ export function reviewOutline(review: Review, prompts: string[], options: Pick<R
   ];
 }
 
-/** Plain Markdown of the week for any AI (private blocks redacted). */
-export function aiPrompt(review: Review, redact: (uid: string) => boolean): string {
-  const line = (i: Item) => `- ${redact(i.uid) ? "[redacted]" : i.text} (${i.pageTitle})`;
+/** Plain Markdown of the week for any AI. A private item shows neither its text nor its page title. */
+export function aiPrompt(review: Review): string {
+  const line = (i: Item) => (i.private ? "- [redacted]" : `- ${i.text} (${i.pageTitle})`);
   const s = review.stats;
   return [
     `Write a short, honest weekly review from my notes for ${isoDate(review.range.start)} – ${isoDate(addDays(review.range.end, -1))}: what I accomplished, open loops, themes, and one suggestion for next week.`,
@@ -218,24 +230,42 @@ export async function createReviewPage(graph: Graph, title: string, outline: Out
   return { uid, created: true };
 }
 
+const taggedWith = (text: string, tags: string[]) => parseRefs(text).pages.some((p) => tags.includes(p));
+
+/** Whether a page's top-level block tags the whole page: an attribute such as `Tags:: #private`. */
+export function tagsPage(text: string, tags: string[]): boolean {
+  const attribute = /^[^:\n`]+::/.exec(text);
+  return attribute !== null && taggedWith(text.slice(attribute[0].length), tags);
+}
+
 /** Test/fallback implementation of ReviewData over any Graph that can list all blocks. */
-export function scanData(all: () => BlockLite[], pages: () => PageInfo[]): ReviewData {
+export function scanData(all: () => BlockLite[], pages: () => PageInfo[], graph: Pick<Graph, "ancestors" | "children">): ReviewData {
   return {
-    blocksTouchedBetween: (start, end) => all().filter((b) => (b.createTime >= start && b.createTime < end) || (b.editTime >= start && b.editTime < end)),
-    taskBlocks: () => all().filter((b) => taskState(b.string) !== null),
-    pagesCreatedBetween: (start, end) => pages().filter((p) => p.createTime >= start && p.createTime < end),
+    blocksTouchedBetween: (start, end) => Promise.resolve(all().filter((b) => (b.createTime >= start && b.createTime < end) || (b.editTime >= start && b.editTime < end))),
+    taskBlocks: (since) => Promise.resolve(all().filter((b) => taskState(b.string) === "todo" || (taskState(b.string) === "done" && b.editTime >= since))),
+    privateUids: (tags) => {
+      const blocks = all();
+      const tagged = new Set(blocks.filter((b) => taggedWith(b.string, tags)).map((b) => b.uid));
+      const uids = new Set([
+        ...blocks.filter((b) => [b.uid, ...graph.ancestors(b.uid)].some((uid) => tagged.has(uid))).map((b) => b.uid),
+        ...pages().filter((p) => tags.includes(p.title) || taggedWith(p.title, tags) || graph.children(p.uid).some((b) => tagsPage(b.string, tags))).map((p) => p.uid),
+      ]);
+      return Promise.resolve(uids);
+    },
+    pagesCreatedBetween: (start, end) => Promise.resolve(pages().filter((p) => p.createTime >= start && p.createTime < end)),
     completionDate,
   };
 }
 
 /**
- * Completion date written into a DONE block: "completed:: [[date]]", "done [[date]]", "✅ [[date]]",
+ * Completion date written into a DONE block: "completed:: [[date]]", "done:: [[date]]", "✅ [[date]]",
  * or an ISO date other plugins write, "completed:: 2026-10-24T09:15:00-06:00" (day taken as written).
+ * The plain word "done" does not count: "get it done [[date]]" names a due date.
  */
 export function completionDate(block: BlockLite): Date | null {
   const text = block.string.replace(/^\{\{\[\[DONE\]\]\}\}/, "");
-  const match = /(?:completed|done|finished|✅)\s*(?:::|on|at|:)?\s*\[\[([^\]]+)\]\]/i.exec(text);
+  const match = /(?:\b(?:completed|done|finished)::|✅)\s*\[\[([^\]]+)\]\]/i.exec(text);
   if (match) return parseDnpTitle(match[1]);
-  const iso = /(?:completed|done|finished|✅)\s*(?:::|on|at|:)?\s*(\d{4})-(\d{2})-(\d{2})(?!\d)/i.exec(text);
+  const iso = /(?:\b(?:completed|done|finished)::|✅)\s*(\d{4})-(\d{2})-(\d{2})(?!\d)/i.exec(text);
   return iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])) : null;
 }

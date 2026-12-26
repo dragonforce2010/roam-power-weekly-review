@@ -13,7 +13,7 @@
 - **The review you keep skipping, in seconds.** Blocks written, words, journaled days, tasks done and created, a 7-day chart.
 - **Honest data.** Completion dates written in a block win (`completed:: [[date]]`, `✅ [[date]]`); otherwise the last edit is used, and the dashboard says so. Local-midnight week boundaries.
 - **A review page that stays linked.** `Weekly Review/2026-W49` with block references (not copies), stats and your reflection prompts. It never overwrites an existing review.
-- **AI without keys.** Copy the week as a prompt for any AI, or let Roam AI / MCP agents call `get_weekly_review` — private blocks redacted.
+- **AI without keys.** Copy the week as a prompt for any AI, or let Roam AI / MCP agents call `get_weekly_review` (up to 31 days per call) — private blocks redacted.
 
 ## Install
 
@@ -45,7 +45,7 @@
 
 ## Privacy and data
 
-Read-only queries; the graph is only written when you create a review page. No network access.
+Blocks tagged `#private` or `#confidential` (your choice of tags) are redacted in the AI prompt and the AI tool: text, page title and the topics only they mention. That covers the blocks below them and every block of a page tagged through an attribute such as `Tags:: #private`. Read-only queries; the graph is only written when you create a review page. No network access.
 
 ## Known limitations
 

@@ -36,24 +36,29 @@ function Items({ items, empty }: { items: Item[]; empty: string }) {
 export function ReviewView({ controller, close }: { controller: ReviewController; close: () => void }) {
   const review = useReview(controller);
   React.useEffect(() => {
-    controller.compute();
+    void controller.refresh();
   }, [controller]);
   const t = controller.t();
-  if (!review) return <div className="wrv-view">{t.loading}</div>;
+  if (!review)
+    return (
+      <div className="wrv-view" data-wrv-root="view">
+        {controller.failed ? <NonIdealState icon="error" title={t.failedShort} action={<Button text={t.retry} onClick={() => void controller.refresh()} />} /> : t.loading}
+      </div>
+    );
   const s = review.stats;
   const max = Math.max(1, ...review.perDay.map((d) => d.blocks));
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const quiet = s.blocks === 0 && !review.done.length && !review.newPages.length;
   const exists = controller.pageExists();
   return (
-    <div className="wrv-view" data-wrv-root="view">
+    <div className={`wrv-view${controller.loading ? " wrv-view--loading" : ""}`} data-wrv-root="view" aria-busy={controller.loading}>
       <header className="wrv-header">
         <h1 className="wrv-title">{t.appName}</h1>
         <span className="wrv-range">{controller.label()}</span>
         <span className="wrv-spacer" />
-        <Button minimal small icon="chevron-left" aria-label={t.previous} title={t.previous} onClick={() => controller.go(controller.offset - 1)} />
-        <Button minimal small text={controller.offset === 0 ? t.thisWeek : controller.offset === -1 ? t.lastWeek : `${-controller.offset}w`} onClick={() => controller.go(0)} />
-        <Button minimal small icon="chevron-right" aria-label={t.next} title={t.next} disabled={controller.offset === 0} onClick={() => controller.go(controller.offset + 1)} />
+        <Button minimal small icon="chevron-left" aria-label={t.previous} title={t.previous} onClick={() => void controller.go(controller.offset - 1)} />
+        <Button minimal small text={controller.offset === 0 ? t.thisWeek : controller.offset === -1 ? t.lastWeek : `${-controller.offset}w`} onClick={() => void controller.go(0)} />
+        <Button minimal small icon="chevron-right" aria-label={t.next} title={t.next} disabled={controller.offset === 0} onClick={() => void controller.go(controller.offset + 1)} />
         <Button minimal small icon="cross" aria-label={t.close} title={t.close} onClick={close} />
       </header>
 
