@@ -140,6 +140,38 @@ describe("review page and AI prompt (AC-3, AC-4, AC-8)", () => {
     expect(g.writes.length).toBe(writes);
   });
 
+  // Depot PR #1582, follow-up: a page that existed only because something linked to it was opened blank.
+  it("fills an existing page that has no content, and only then (#1582)", async () => {
+    const outline = [{ text: "Head", children: [{ text: "item", children: [] }] }, { text: "Tail", children: [] }];
+    const linked = g.page("W/1");
+    expect(await createReviewPage(g, "W/1", outline)).toEqual({ uid: linked, created: true });
+    expect(g.childTexts(linked)).toEqual(["Head", "Tail"]);
+    const opened = g.page("W/2", [""]); // Roam adds an empty block when such a page is opened
+    expect((await createReviewPage(g, "W/2", outline)).created).toBe(true);
+    expect(g.childTexts(opened)).toEqual(["Head", "Tail", ""]);
+    const mine = g.page("W/3", ["", ["my note"]]);
+    expect((await createReviewPage(g, "W/3", outline)).created).toBe(false);
+    expect(g.childTexts(mine)).toEqual([""]);
+  });
+
+  it("leaves nothing half-written when a write fails, so it can be tried again (#1582)", async () => {
+    const outline = [{ text: "Head", children: [{ text: "item", children: [] }] }, { text: "Tail", children: [] }];
+    for (let failing = 1; failing <= 3; failing++) {
+      const title = `W/${failing}`;
+      const create = g.createBlock.bind(g);
+      let calls = 0;
+      g.createBlock = async (...args) => {
+        if (++calls === failing) throw new Error("offline");
+        return create(...args);
+      };
+      await expect(createReviewPage(g, title, outline)).rejects.toThrow("offline");
+      const uid = g.pageUidByTitle(title)!;
+      expect(g.childTexts(uid)).toEqual([]);
+      expect((await createReviewPage(g, title, outline)).created).toBe(true);
+      expect(g.childTexts(uid)).toEqual(["Head", "Tail"]);
+    }
+  });
+
   it("redacts private items in the AI prompt, page title included (Depot #1582)", async () => {
     // The page title of a redacted item used to stay: "- [redacted] (Therapy notes with Dr X)".
     add("Therapy notes with Dr X", "{{[[DONE]]}} breathing exercise #private", at(24));

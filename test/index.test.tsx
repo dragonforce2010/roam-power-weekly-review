@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom";
 import { act } from "react-dom/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import extension, { onloadWith } from "../src/index";
 import { Lifecycle } from "../src/core/lifecycle";
 import { SettingsStore } from "../src/core/settings-store";
@@ -11,6 +11,7 @@ import { scanData, type ReviewData } from "../src/review";
 import { SCHEMA } from "../src/settings";
 import { STRINGS } from "../src/strings";
 import { ReviewView } from "../src/ui/ReviewView";
+import { SettingsTab } from "../src/ui/SettingsTab";
 import { FakeGraph } from "./shared/fake-graph";
 import { fakeRoam, flush, resetDom, roamShell } from "./shared/fake-roam";
 
@@ -133,6 +134,78 @@ describe("controller (Depot #1582)", () => {
     expect(controller.loading).toBe(false);
     expect(document.querySelector(".wrv-toast")!.textContent).toContain("timeout");
     life.dispose();
+  });
+});
+
+describe("review page and settings, follow-up (Depot #1582)", () => {
+  const setup = () => {
+    const g = new FakeGraph();
+    const roam = fakeRoam();
+    const life = new Lifecycle();
+    const store = new SettingsStore(roam.api, SCHEMA, "t");
+    const controller = new ReviewController(g, scanData(() => [], () => g.allPages(), g), store, new Toaster("wrv", life), () => STRINGS.en, () => new Date(2026, 11, 2, 10));
+    return { g, roam, life, store, controller };
+  };
+
+  it("an empty review page counts as not created yet", async () => {
+    const { g, controller, life } = setup();
+    const uid = g.page("Weekly Review/2026-W49");
+    await controller.compute();
+    expect(controller.pageExists()).toBe(false);
+    expect(await controller.createPage()).toBe(uid);
+    expect(g.childTexts(uid)).toContain("🪞 Reflection");
+    expect(controller.pageExists()).toBe(true);
+    life.dispose();
+  });
+
+  it("says so when the page cannot be written, and does not open it", async () => {
+    const { g, roam, controller, life } = setup();
+    g.createBlock = async () => Promise.reject(new Error("offline"));
+    expect(await controller.createPage()).toBeNull();
+    expect(document.querySelector(".wrv-toast")!.textContent).toContain("Could not write the review page: offline");
+    expect(roam.opened).toEqual([]);
+    life.dispose();
+  });
+
+  it("saves the reflection prompts when the field loses focus or the settings close", async () => {
+    const { store, life } = setup();
+    const root = document.body.appendChild(document.createElement("div"));
+    const type = (value: string) =>
+      act(async () => {
+        const area = root.querySelector("textarea")!;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+        area.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await act(async () => void ReactDOM.render(<SettingsTab store={store} t={() => STRINGS.en} />, root));
+    await type("What did I learn?");
+    await act(async () => void root.querySelector("textarea")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(store.get("prompts")).toBe("What did I learn?");
+    await type("What next?");
+    await act(async () => void ReactDOM.unmountComponentAtNode(root));
+    expect(store.get("prompts")).toBe("What next?");
+    life.dispose();
+  });
+
+  // Roam can load the cached and the fresh copy as separate modules; a counter inside the module is 1 in both.
+  it("an old copy of the extension does not unregister the view of a new one", async () => {
+    vi.resetModules();
+    const cached = (await import("../src/ui/mount"));
+    vi.resetModules();
+    const fresh = (await import("../src/ui/mount"));
+    expect(cached.mountView).not.toBe(fresh.mountView);
+    const { controller } = setup();
+    const components = new Map<string, unknown>();
+    Object.assign(window.roamAlphaAPI!.ui.mainWindow, { registerComponent: (id: string, view: unknown) => void components.set(id, view), unregisterComponent: (id: string) => void components.delete(id) });
+    const [first, second] = [new Lifecycle(), new Lifecycle()];
+    cached.mountView(controller, first);
+    fresh.mountView(controller, second);
+    const view = components.get("weekly-review");
+    first.dispose();
+    await flush();
+    expect(components.get("weekly-review")).toBe(view);
+    second.dispose();
+    await flush();
+    expect(components.size).toBe(0);
   });
 });
 

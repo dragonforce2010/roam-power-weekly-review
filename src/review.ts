@@ -216,17 +216,29 @@ export function aiPrompt(review: Review): string {
   ].join("\n");
 }
 
+/** The page's uid when it has content. A page that was only linked to, or opened once, is still empty. */
+export function writtenPage(graph: Graph, title: string): string | null {
+  const uid = graph.pageUidByTitle(title);
+  return uid && graph.children(uid).some((b) => b.string.trim() || b.childUids.length) ? uid : null;
+}
+
+/** Writes the review page unless it has content already. When a write fails, what was written is removed, so trying again starts clean. */
 export async function createReviewPage(graph: Graph, title: string, outline: OutlineNode[]): Promise<{ uid: string; created: boolean }> {
-  const existing = graph.pageUidByTitle(title);
+  const existing = writtenPage(graph, title);
   if (existing) return { uid: existing, created: false };
-  const uid = await graph.createPage(title);
-  const write = async (parent: string, nodes: OutlineNode[]) => {
-    for (const node of nodes) {
-      const child = await graph.createBlock(parent, "last", { string: node.text, ...(node.heading ? { heading: node.heading } : {}) });
-      await write(child, node.children);
-    }
+  const uid = graph.pageUidByTitle(title) ?? (await graph.createPage(title));
+  const sections: string[] = [];
+  const create = async (parent: string, order: number | "last", node: OutlineNode): Promise<void> => {
+    const child = await graph.createBlock(parent, order, { string: node.text, ...(node.heading ? { heading: node.heading } : {}) });
+    if (parent === uid) sections.push(child);
+    for (const inner of node.children) await create(child, "last", inner);
   };
-  await write(uid, outline);
+  try {
+    for (const [order, node] of outline.entries()) await create(uid, order, node);
+  } catch (error) {
+    for (const section of sections) await graph.deleteBlock(section).catch(() => undefined);
+    throw error;
+  }
   return { uid, created: true };
 }
 

@@ -50,6 +50,7 @@ Blocks tagged `#private` or `#confidential` (your choice of tags) are redacted i
 ## Known limitations
 
 - Roam does not record when a TODO became DONE; without a written date, “done this week” uses the last edit.
+- In a graph shared with others, the numbers and lists cover everyone's activity, not only yours.
 
 ## Quality
 

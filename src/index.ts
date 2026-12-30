@@ -20,7 +20,7 @@ import { settingsCss } from "./ui/settings-panel";
 import { SettingsTab } from "./ui/SettingsTab";
 import css from "./ui/styles.css";
 
-export const VERSION = "1.0.1";
+export const VERSION = "1.0.2";
 const INSTANCE = "__roamWeeklyReview";
 const API_NAME = "roamWeeklyReview";
 /** Longest range an agent may ask for: a month. Every extra day adds blocks to read and a pull. */

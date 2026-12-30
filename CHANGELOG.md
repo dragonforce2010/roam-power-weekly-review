@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 — 2026-12-30
+
+- Fixed: a week with a lot in it ran out of the window and could not be scrolled.
+- Fixed: a review page that existed but was empty, for example because something linked to it, was opened blank. It is filled now.
+- When the review page cannot be written, you are told, and what was written is removed so you can try again.
+- The reflection prompts are saved when you leave the field or close the settings, not only with Cmd/Ctrl+Enter.
+- Fixed: an old copy of the extension could remove the view of a new one while Roam starts.
+
 ## 1.0.1 — 2026-12-26
 
 - Fixed: a redacted item still showed its page title in the AI prompt and the AI tool.

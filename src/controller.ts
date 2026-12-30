@@ -4,7 +4,7 @@ import type { Graph } from "./core/graph";
 import { fill } from "./core/i18n";
 import type { SettingsStore } from "./core/settings-store";
 import type { Toaster } from "./core/toast";
-import { aiPrompt, buildReview, createReviewPage, reviewOutline, reviewTitle, weekRange, type Range, type Review, type ReviewData, type ReviewOptions } from "./review";
+import { aiPrompt, buildReview, createReviewPage, reviewOutline, reviewTitle, weekRange, writtenPage, type Range, type Review, type ReviewData, type ReviewOptions } from "./review";
 import type { Settings } from "./settings";
 import type { Strings } from "./strings";
 
@@ -59,7 +59,7 @@ export class ReviewController {
   }
 
   pageExists(): boolean {
-    return !!this.review && this.graph.pageUidByTitle(this.title()) !== null;
+    return !!this.review && writtenPage(this.graph, this.title()) !== null;
   }
 
   /** The review of any range; the dashboard keeps its own. */
@@ -131,7 +131,14 @@ export class ReviewController {
     if (!review) return null;
     const title = this.titleOf(review);
     const prompts = this.store.get("prompts").split("\n");
-    const { uid, created } = await createReviewPage(this.graph, title, reviewOutline(review, prompts, this.options()));
+    let page: { uid: string; created: boolean };
+    try {
+      page = await createReviewPage(this.graph, title, reviewOutline(review, prompts, this.options()));
+    } catch (error) {
+      this.toaster.show({ message: fill(this.t().writeFailed, { error: error instanceof Error ? error.message : String(error) }), intent: "danger", timeoutMs: 10_000 });
+      return null;
+    }
+    const { uid, created } = page;
     if (created) this.toaster.show({ message: fill(this.t().createdToast, { title }), intent: "success" });
     await openInMainWindow({ page: { uid } });
     this.emit();

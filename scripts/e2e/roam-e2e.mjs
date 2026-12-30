@@ -73,6 +73,20 @@ export async function run({ page, c, H, mediaDir }) {
   c.check("on a dark theme the items use the dashboard's text colour (unreadable before)", dark[0] === dark[1] && dark[2] === "rgb(138, 187, 255)", dark);
   if (mediaDir) await H.lightAndDark(page, `${mediaDir}/e2e-dashboard`);
 
+  // Depot PR #1582, follow-up: a full week ran out of the window and could not be scrolled.
+  const footer = () => page.evaluate(() => {
+    const box = document.querySelector(".wrv-actions").getBoundingClientRect();
+    const main = document.querySelector(".roam-body-main").getBoundingClientRect();
+    return { bottom: Math.round(box.bottom), window: window.innerHeight, content: document.querySelector(".wrv-view").scrollHeight, visible: Math.round(main.height), x: main.left + main.width / 2, y: main.top + main.height / 2 };
+  });
+  const top = await footer();
+  await page.mouse.move(top.x, top.y);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(600);
+  const bottom = await footer();
+  c.check("the mouse wheel reaches the end of a dashboard taller than the window (Depot #1582)", top.content > top.visible && top.bottom > top.window && bottom.bottom <= bottom.window, { top, bottom });
+  if (mediaDir) await H.lightAndDark(page, `${mediaDir}/e2e-dashboard-end`);
+
   const title = review.title;
   const existed = await page.evaluate((t) => !!window.roamAlphaAPI.pull("[:block/uid]", [":node/title", t]), title);
   // Two quick clicks on the real button (Depot #1582).
@@ -94,6 +108,63 @@ export async function run({ page, c, H, mediaDir }) {
   const refRendered = await H.waitFor(page, () => !!document.querySelector(".roam-article .rm-block-ref"), undefined, 8000);
   c.check("Roam renders the references on the review page", refRendered);
   if (mediaDir) await page.screenshot({ path: `${mediaDir}/e2e-review-page.png` });
+
+  // Depot PR #1582, follow-up: an empty page is filled; a failed write is reported and leaves nothing.
+  const past = await page.evaluate(async (api) => (await window[api].go(-6), window[api].title()), API);
+  const pageOf = (t) => page.evaluate((t) => {
+    const p = window.roamAlphaAPI.pull("[:block/uid {:block/children [:block/string :block/order]}]", [":node/title", t]);
+    return p ? (p[":block/children"] ?? []).sort((a, b) => a[":block/order"] - b[":block/order"]).map((b) => b[":block/string"]) : null;
+  }, t);
+  const removePast = () => page.evaluate(async (t) => {
+    const uid = window.roamAlphaAPI.pull("[:block/uid]", [":node/title", t])?.[":block/uid"];
+    if (uid) await window.roamAlphaAPI.data.page.delete({ page: { uid } });
+  }, past);
+  await removePast();
+  await page.evaluate((title) => window.roamAlphaAPI.data.page.create({ page: { title } }), past);
+  const failure = await page.evaluate(async (api) => {
+    const block = window.roamAlphaAPI.data.block;
+    const create = block.create;
+    let calls = 0;
+    try {
+      block.create = (...args) => (++calls === 4 ? Promise.reject(new Error("simulated failure")) : create(...args));
+      const uid = await window[api].createPage();
+      return { uid, calls, toast: document.querySelector(".wrv-toast")?.textContent ?? "" };
+    } finally {
+      block.create = create;
+    }
+  }, API);
+  await page.waitForTimeout(800);
+  const leftover = await pageOf(past);
+  c.check("a failed write is reported and leaves the page empty (Depot #1582)", failure.uid === null && failure.calls === 4 && /simulated failure/.test(failure.toast) && leftover.length === 0, { failure, leftover });
+  await page.evaluate((api) => window[api].createPage(), API);
+  await page.waitForTimeout(1200);
+  const filled = await pageOf(past);
+  c.check("a review page that exists but is empty is filled (Depot #1582)", filled[0]?.startsWith("#[[Weekly Review]]") && filled.length > 3, filled);
+  await page.evaluate(() => window.roamAlphaAPI.ui.mainWindow.openDailyNotes?.());
+  await removePast();
+  await page.evaluate((api) => window[api].go(0), API);
+
+  // The reflection prompts are saved by closing the settings.
+  const area = ".rm-modal-dialog--settings textarea";
+  const editPrompts = async (change) => {
+    await page.evaluate((id) => window.roamAlphaAPI.depot.openSettings({ id }), H.devId(SLUG));
+    await page.waitForFunction((sel) => !!document.querySelector(sel), area, { timeout: 10000 });
+    await H.clickStable(page, area, "reflection prompts");
+    const value = await page.evaluate((sel) => document.querySelector(sel).value, area);
+    await change(value);
+    await page.waitForTimeout(200);
+    await H.clickStable(page, ".rm-modal-dialog--settings .bp3-icon-cross", "close settings");
+    await page.waitForFunction(() => !document.querySelector(".rm-modal-dialog--settings"), undefined, { timeout: 10000 });
+    await page.waitForTimeout(500);
+    return value;
+  };
+  const replace = async (text) => {
+    await page.evaluate((sel) => document.querySelector(sel).select(), area);
+    await page.keyboard.insertText(text);
+  };
+  const original = await editPrompts(() => replace("What did I learn?"));
+  const kept = await editPrompts(() => replace(original));
+  c.check("the reflection prompts are saved by closing the settings (Depot #1582)", kept === "What did I learn?" && original !== kept, { original, kept });
 
   const guidelines = await page.evaluate(async () => JSON.stringify(await window.roamAlphaAPI.data.ai.getGraphGuidelines()).slice(0, 20000));
   c.check("AI tool get_weekly_review is advertised to agents", guidelines.includes("get_weekly_review"));
