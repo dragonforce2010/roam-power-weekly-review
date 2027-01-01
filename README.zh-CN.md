@@ -1,14 +1,18 @@
 # Roam Power Weekly Review 每周回顾
 
-**一屏看清你这一周的 Roam——完成了什么、还有什么没做、新页面、热门话题和高亮——再一键生成每周回顾页。可配合 Roam AI，无需 API key。**
+**这周我到底做了什么？一屏看完：做完的、没做完的、新页面、热门话题。点一下就生成带链接的回顾页。**
 
-![Roam Power Weekly Review](docs/media/hero.png)
+![Roam Power Weekly Review](https://raw.githubusercontent.com/dragonforce2010/roam-power-weekly-review/main/docs/media/market.gif)
+
+- 📊 **这一周已经替你整理好了。** 你只管回想。
+- 📝 **一键生成回顾页，** 链接到原来的块，带上你自己的反思问题。
+- 🤖 **想听听 AI 怎么看？** 一键复制成提示词，私密块已遮住。
 
 ▶ **[在 YouTube 看演示](https://youtu.be/IozYa3hWZho)** · [50 秒看完 10 个 Roam Power 插件](https://youtu.be/i9vgICCSAX0)
 
-[English](README.md)
+[English](https://github.com/dragonforce2010/roam-power-weekly-review/blob/main/README.md)
 
-## 为什么用它
+## 细节
 
 - **你总在跳过的周回顾，几秒完成。** 新块数、字数、写日记天数、完成与新建任务、7 天柱状图。
 - **数据可信。** 块里写明的完成日期优先（`completed:: [[日期]]`、`✅ [[日期]]`），否则按最后编辑时间并在界面注明；周边界按本地时区午夜计算。
@@ -26,7 +30,7 @@
 1. 运行 **Weekly Review: Open** 查看本周；用 ◀ ▶ 切换周。
 2. 点 **创建回顾页**，然后回答反思问题。
 
-![demo](docs/media/demo.gif)
+![Roam Power Weekly Review](https://raw.githubusercontent.com/dragonforce2010/roam-power-weekly-review/main/docs/media/hero.png)
 
 ## 命令
 

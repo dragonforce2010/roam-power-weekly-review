@@ -1,14 +1,18 @@
 # Roam Power Weekly Review
 
-**Your week in Roam on one screen — what you finished, what's still open, new pages, hot topics and highlights — then one click turns it into a Weekly Review page. Works with Roam AI, no API key needed.**
+**What did I actually do this week? See it on one screen: done, still open, new pages, hot topics. One click turns it into a linked review page.**
 
-![Roam Power Weekly Review](docs/media/hero.png)
+![Roam Power Weekly Review](https://raw.githubusercontent.com/dragonforce2010/roam-power-weekly-review/main/docs/media/market.gif)
+
+- 📊 **Your week, already collected.** You only have to think about it.
+- 📝 **A review page in one click,** linked to the real blocks and with your own prompts.
+- 🤖 **Want a second opinion?** Copy the week as an AI prompt, private blocks redacted.
 
 ▶ **[Watch the demo on YouTube](https://youtu.be/IozYa3hWZho)** · [All 10 Roam Power plugins in 50 seconds](https://youtu.be/i9vgICCSAX0)
 
-[简体中文说明](README.zh-CN.md)
+[简体中文说明](https://github.com/dragonforce2010/roam-power-weekly-review/blob/main/README.zh-CN.md)
 
-## Why
+## The details
 
 - **The review you keep skipping, in seconds.** Blocks written, words, journaled days, tasks done and created, a 7-day chart.
 - **Honest data.** Completion dates written in a block win (`completed:: [[date]]`, `✅ [[date]]`); otherwise the last edit is used, and the dashboard says so. Local-midnight week boundaries.
@@ -26,7 +30,7 @@
 1. Run **Weekly Review: Open** to see this week; ◀ ▶ to move between weeks.
 2. Click **Create review page**, then answer the reflection prompts.
 
-![demo](docs/media/demo.gif)
+![Roam Power Weekly Review](https://raw.githubusercontent.com/dragonforce2010/roam-power-weekly-review/main/docs/media/hero.png)
 
 ## Commands
 
